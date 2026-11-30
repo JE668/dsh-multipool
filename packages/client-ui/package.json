@@ -1,0 +1,45 @@
+{
+  "name": "@dsh-multipool/plugin-client",
+  "version": "0.0.1",
+  "private": true,
+  "type": "module",
+  "description": "dsh-multipool browser half: left sidebar icon, badge density and the tooltip's three lines.",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    },
+    "./client": "./client.js",
+    "./package.json": "./package.json"
+  },
+  "files": [
+    "dist",
+    "client.js"
+  ],
+  "dsh": {
+    "client": {
+      "platform": "web",
+      "inject": [
+        "@deepseek-ai/dsh-client-locale",
+        "@deepseek-ai/dsh-client-ui-settings",
+        "@deepseek-ai/dsh-client-ui-settings-general",
+        "@deepseek-ai/dsh-client-ui-sidebar",
+        "@deepseek-ai/dsh-client-ui-layout"
+      ]
+    }
+  },
+  "scripts": {
+    "build": "tsc -p tsconfig.build.json && node ../../tools/vendor-core.mjs client-ui",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "test": "vitest run && node --test test/*.test.mjs",
+    "lint": "tsc -p tsconfig.json --noEmit"
+  },
+  "devDependencies": {
+    "@types/node": "^24.0.0",
+    "typescript": "^7.0.2",
+    "vitest": "^5.1.0"
+  },
+  "dependencies": {
+    "@dsh-multipool/core": "file:../core"
+  }
+}

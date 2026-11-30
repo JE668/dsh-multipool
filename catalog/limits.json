@@ -1,0 +1,936 @@
+{
+  "schemaVersion": 1,
+  "collectedAt": "2026-11-18T12:45:00+08:00",
+  "providers": {
+    "amd": {
+      "displayName": "AMD Radeon Cloud (Token Factory)",
+      "baseUrl": "https://developer.amd.com.cn/radeon/api/v1",
+      "altBaseUrlPrefixes": [
+        "/api"
+      ],
+      "baseUrlMutable": false,
+      "keyPrefix": "rc-",
+      "rejectedKeyPrefixes": [
+        "sk-"
+      ],
+      "rejectedHosts": [
+        "jupyter.anruicloud.com"
+      ],
+      "endpoints": {
+        "chat": "/v1/chat/completions",
+        "messages": "/v1/messages",
+        "countTokens": "/v1/messages/count_tokens",
+        "models": "/v1/models",
+        "utilization": "/v1/models/utilization",
+        "usage": "/v1/usage"
+      },
+      "sharedWindowEndpoints": [
+        "/v1/chat/completions",
+        "/v1/audio/speech",
+        "/v1/systemone"
+      ],
+      "limits": {
+        "rpmKey": {
+          "value": 30,
+          "source": "doc",
+          "note": "每 API Key；平台准入层"
+        },
+        "concurrencyKey": {
+          "value": 8,
+          "source": "doc",
+          "note": "每 API Key 并发；平台准入层硬帽。调度器本地取 6 = 8 × 0.75"
+        },
+        "concurrencyKeyAdmit": {
+          "value": 6,
+          "source": "assume",
+          "note": "8 × 0.75 保守系数，可在设置中拉到 8"
+        },
+        "rpmIp": {
+          "value": 120,
+          "source": "doc",
+          "note": "仅在边缘节点能提供可信客户端地址时生效；条件性，不得当作必然存在"
+        },
+        "rpmAccount": {
+          "value": 20,
+          "source": "doc",
+          "note": "网关计量层；60 秒滑动窗口；账号级只能配合响应头 X-RateLimit-Limit-User-RPM 使用"
+        },
+        "dailyQuotaPts": {
+          "value": null,
+          "source": "unknown",
+          "note": "每账号不同，运行时由 /v1/usage 的 daily_cost_limit_usd 给出（字段名带 usd，单位是 pts）"
+        },
+        "rpmWindowMs": {
+          "value": 60000,
+          "source": "doc"
+        },
+        "dailyReset": {
+          "value": "00:00+08:00",
+          "source": "doc",
+          "note": "北京时间自然日；实现以 daily_reset_at 字段为准"
+        },
+        "conservativeFactor": {
+          "value": 0.85,
+          "source": "assume",
+          "note": "本地准入 = 上游上限 × 0.85"
+        },
+        "assumedExternalClients": {
+          "value": 1.5,
+          "source": "assume",
+          "note": "假设约 33% 流量来自插件之外；确认只有 DSH 用该账号时改 1"
+        },
+        "migrationBias": {
+          "value": 3.0,
+          "source": "doc",
+          "note": "依据官方定价表 input_cache_read 0.0000000028 ÷ prompt 0.00000014 = 1/50；缓存命中省 98% 输入侧成本"
+        },
+        "maxAttempts": {
+          "value": 3,
+          "source": "doc",
+          "note": "04 §5.1；超出向 DSH 返回包装后的 429"
+        },
+        "jitterRetryAfter": {
+          "value": 0.15,
+          "source": "doc",
+          "note": "有 Retry-After 时 wait = RT × (1 + U(0, jitter))"
+        },
+        "backoffNoHeader": {
+          "baseMs": {
+            "value": 60000,
+            "source": "doc"
+          },
+          "capMs": {
+            "value": 300000,
+            "source": "doc"
+          },
+          "jitter": {
+            "value": 0.3,
+            "source": "doc"
+          }
+        },
+        "defaultRetryAfter51103Ms": {
+          "value": 5000,
+          "source": "doc",
+          "note": "503 'Model gateway is busy' 的默认 Retry-After"
+        }
+      },
+      "usageEndpoint": "/v1/usage",
+      "usageRefreshMinMs": 60000,
+      "usageRefreshDefaultMs": 300000,
+      "modelRefreshDefaultMs": 600000,
+      "modelsEndpointCountsAgainstRpm": true,
+      "modelsEndpointCountsAgainstConcurrency": false,
+      "usageEndpointCountsAgainstRpm": {
+        "value": true,
+        "source": "assume",
+        "note": "官方未说明 /v1/usage 是否计 RPM → 按计入保守处理"
+      },
+      "modelsSharedAcrossKeys": true,
+      "retentionDays": {
+        "events": 30,
+        "rollup": "long"
+      },
+      "pointsPricing": {
+        "admission": false,
+        "admissionNote": "不参与任何限流、预算或余额判定。余额与上限只能来自 GET /v1/usage 与 X-RateLimit-*-Daily-USD 响应头（docs/02 §1.3）；本表不与上游上限相减。",
+        "unit": "pts_per_million_tokens",
+        "source": "doc-local",
+        "ref": [
+          "AMD-RadeonCloud-Provider-Model-config-quickref.md",
+          "section 3.3 (2026-10-19)"
+        ],
+        "derived": "0.14 pts per 1M tokens = 0.00000014 pts per token, the same figure as docs/02 section 1.7 pricing.prompt",
+        "caution": "upstream prices change; the console model card is authoritative",
+        "models": {
+          "DeepSeek-V4-Flash": {
+            "prompt": "0.14",
+            "completion": "0.28",
+            "inputCacheRead": "0.0028",
+            "note": ""
+          },
+          "DeepSeek-V4-Flash-Vision-Exp": {
+            "prompt": "0.14",
+            "completion": "0.28",
+            "inputCacheRead": "0.0028",
+            "note": ""
+          },
+          "DeepSeek-V4.1-Flash": {
+            "prompt": "0.28",
+            "completion": "0.56",
+            "inputCacheRead": "0.0056",
+            "note": ""
+          },
+          "Qwen3.8-27B": {
+            "prompt": "0.035",
+            "completion": "0.07",
+            "inputCacheRead": "0.0007",
+            "note": ""
+          },
+          "MiniCPM5-2B": {
+            "prompt": "0.035",
+            "completion": "0.07",
+            "inputCacheRead": "0.0007",
+            "note": ""
+          },
+          "MiniCPM-V-4.7-1B": {
+            "prompt": "0.035",
+            "completion": "0.07",
+            "inputCacheRead": "0.0007",
+            "note": ""
+          },
+          "MiniCPM-V-4.7-35B-A3B": {
+            "prompt": "0.035",
+            "completion": "0.07",
+            "inputCacheRead": "0.0007",
+            "note": ""
+          },
+          "Gemma-4-31B-IT": {
+            "prompt": "0.035",
+            "completion": "0.07",
+            "inputCacheRead": "0.0007",
+            "note": ""
+          },
+          "GLM-5.3-Flash": {
+            "prompt": "0.28",
+            "completion": "0.56",
+            "inputCacheRead": "0.0056",
+            "note": ""
+          },
+          "MiMo-V2.6-Flash": {
+            "prompt": "0.28",
+            "completion": "0.56",
+            "inputCacheRead": "0.0056",
+            "note": ""
+          },
+          "OmniVoice": {
+            "prompt": "0.035",
+            "completion": null,
+            "inputCacheRead": null,
+            "note": "per million characters"
+          },
+          "MinerU2.5-Pro": {
+            "prompt": "0.001",
+            "completion": null,
+            "inputCacheRead": null,
+            "note": "per page"
+          },
+          "Clef": {
+            "prompt": "0.035",
+            "completion": "0",
+            "inputCacheRead": "0",
+            "note": "output side constant 0"
+          },
+          "d3": {
+            "prompt": "0.035",
+            "completion": "0",
+            "inputCacheRead": "0",
+            "note": "output side constant 0"
+          },
+          "d3-flash": {
+            "prompt": "0.035",
+            "completion": "0",
+            "inputCacheRead": "0",
+            "note": "output side constant 0"
+          }
+        }
+      }
+    },
+    "nim": {
+      "displayName": "NVIDIA NIM",
+      "baseUrl": "https://integrate.api.nvidia.com/v1",
+      "baseUrlMutable": false,
+      "keyPrefix": null,
+      "endpoints": {
+        "chat": "/v1/chat/completions",
+        "models": "/v1/models"
+      },
+      "limits": {
+        "rpm": {
+          "value": 40,
+          "source": "user",
+          "note": "官方 Reference 未逐字给出该数字；用户确认「确定，大概率也是唯一限制」"
+        },
+        "concurrency": {
+          "value": 6,
+          "source": "assume",
+          "note": "假设值，无官方来源"
+        },
+        "admitRpm": {
+          "value": 34,
+          "source": "assume",
+          "note": "40 × 0.85 保守系数"
+        },
+        "tpm": {
+          "value": null,
+          "source": "unknown",
+          "note": "不做 TPM 维度"
+        }
+      },
+      "usageEndpoint": null,
+      "usageEndpointReason": "no-endpoint",
+      "modelsEndpointIsPublic": {
+        "value": true,
+        "source": "doc",
+        "note": "无鉴权也 200，但不得用作配额探针"
+      },
+      "crossKeyMigrationOn429": false
+    },
+    "sensenova": {
+      "displayName": "SenseNova",
+      "baseUrl": "https://token.sensenova.cn/v1",
+      "baseUrlMutable": false,
+      "keyPrefixHint": "sk-",
+      "endpoints": {
+        "chat": "/v1/chat/completions",
+        "messages": "/v1/messages",
+        "responses": "/v1/responses",
+        "models": "/v1/models"
+      },
+      "limits": {
+        "rpm": {
+          "value": null,
+          "source": "unknown",
+          "note": "三份一手资料全文 0 命中；不得引入任何 RPM/TPM 数值"
+        },
+        "tpm": {
+          "value": null,
+          "source": "unknown"
+        },
+        "qps": {
+          "value": null,
+          "source": "unknown"
+        },
+        "retryAfter": {
+          "value": null,
+          "source": "unknown",
+          "note": "文档未给出该头"
+        }
+      },
+      "quotaPools": [
+        {
+          "name": "通用积分池",
+          "window5h": 120000,
+          "windowWeek": 1200000,
+          "source": "doc-local",
+          "ref": "SenseNova-API-文档整理.md"
+        }
+      ],
+      "admitRpm": {
+        "value": 3,
+        "source": "assume",
+        "note": "初始保守；运行后按 429 率 AIMD 调整"
+      },
+      "admitRpmHardCap": {
+        "value": 30,
+        "source": "assume",
+        "note": "升速封顶，非上游限额"
+      },
+      "backoff": {
+        "startMs": 30000,
+        "maxMs": 300000,
+        "decelerateFactor": 0.5
+      },
+      "slowdownCooldownMs": {
+        "value": 300000,
+        "source": "assume",
+        "note": "降速冷却期；第 2 次连续 429 翻倍"
+      },
+      "migrateAfterConsecutive429": {
+        "value": 3,
+        "source": "assume"
+      },
+      "usageEndpoint": null,
+      "usageEndpointReason": "no-endpoint",
+      "quotaUnknownPrompt": "如需确认请到控制台页核对"
+    },
+    "agnes": {
+      "displayName": "Agnes-AI (国际站)",
+      "baseUrl": "https://apihub.agnes-ai.com/v1",
+      "baseUrlMutable": false,
+      "keyPrefixHint": "sk-",
+      "endpoints": {
+        "chat": "/v1/chat/completions",
+        "models": "/v1/models"
+      },
+      "planTier": {
+        "value": "free",
+        "source": "user",
+        "ref": "2026-11-17 用户确认在用免费档"
+      },
+      "tiers": {
+        "free": {
+          "textRpm": {
+            "value": 20,
+            "source": "doc"
+          }
+        }
+      },
+      "limits": {
+        "rpm": {
+          "value": 20,
+          "source": "doc",
+          "note": "tiers.free.textRpm；付费档未配置时为 unknown"
+        },
+        "admitRpm": {
+          "value": 17,
+          "source": "assume",
+          "note": "20 × 0.85"
+        },
+        "concurrency": {
+          "value": 8,
+          "source": "assume",
+          "note": "假设值，无官方来源"
+        }
+      },
+      "creditsPerUsd": {
+        "value": 6600,
+        "source": "doc-local",
+        "ref": "Agnes-Provider-Model-配置速查.md",
+        "note": "UI 旁必须带 ≈ 与（待校准）"
+      },
+      "usageEndpoint": null,
+      "usageEndpointReason": "no-endpoint"
+    },
+    "google": {
+      "displayName": "Google Gemini (Generative Language API)",
+      "baseUrl": "https://generativelanguage.googleapis.com/v1beta",
+      "openaiCompatBaseUrl": "https://generativelanguage.googleapis.com/v1beta/openai",
+      "baseUrlMutable": false,
+      "keyPrefix": "AIza",
+      "keyPrefixNote": "真实 Key 以 AIza 开头，紧跟 35 位 base64url 正文（约 39 字符），中间没有横线；官方示例写 AIza-<GOOGLE_KEY>，那个 - 只是占位连接符，按 AIza- 匹配会把真实 Key 判成非法",
+      "auth": {
+        "rest": "x-goog-api-key",
+        "openaiCompat": "Authorization: Bearer",
+        "queryParamForbidden": "?key= 查询串鉴权：官方建议走头，查询串会留在日志、代理、referer 里"
+      },
+      "endpoints": {
+        "chat": "/v1beta/openai/chat/completions",
+        "models": "/v1beta/models",
+        "openaiCompatModels": "/v1beta/openai/models",
+        "interactions": "/v1beta/interactions",
+        "generateContent": "/v1beta/models/{model}:generateContent",
+        "streamGenerateContent": "/v1beta/models/{model}:streamGenerateContent?alt=sse"
+      },
+      "modelIdShape": {
+        "value": "models/<id>",
+        "source": "doc-local",
+        "note": "原生端点与 /v1beta/models 的 name 都带 models/ 前缀；OpenAI 兼容端点的 model 不带前缀。两条路径规则相反，前缀拼接/剥离只能在适配器内部（stripModelsPrefix / addModelsPrefix），UI 与调度器不碰"
+      },
+      "planTier": {
+        "value": "free",
+        "source": "user",
+        "note": "用户当前在 Google 侧是 Free 档"
+      },
+      "limits": {
+        "rpm": {
+          "value": null,
+          "source": "unknown",
+          "note": "按模型取值，见 freeTier.modelLimits；不设 Provider 级单一 RPM"
+        },
+        "tpm": {
+          "value": null,
+          "source": "unknown",
+          "note": "按模型取值，见 freeTier.modelLimits"
+        },
+        "rpd": {
+          "value": null,
+          "source": "unknown",
+          "note": "按模型取值，见 freeTier.modelLimits"
+        },
+        "concurrency": {
+          "value": null,
+          "source": "unknown",
+          "note": "官方文档未给出并发上限；不填假设值，调度器不设本地并发帽"
+        },
+        "admitRpm": {
+          "value": null,
+          "source": "unknown",
+          "note": "按模型取值，见 freeTier.modelLimits[*].admitRpm"
+        },
+        "dailyQuota": {
+          "value": null,
+          "source": "unknown",
+          "note": "按模型取值，见 freeTier.modelLimits[*].rpd"
+        },
+        "peakHours": {
+          "value": null,
+          "source": "unknown",
+          "note": "文档未说明是否有高峰降速；插件不加强制削峰"
+        },
+        "conserveEstimate": {
+          "value": true,
+          "source": "doc-local",
+          "note": "TPM 按估算计费：请求发出时估算，通常低于实际值，命中缓存更便宜"
+        }
+      },
+      "quotaTimezone": "America/Los_Angeles",
+      "quotaTimezoneNote": "Google 每日配额（RPD）在太平洋时间零点重置，与 AMD 的 Asia/Shanghai 不同；UI 倒计时必须按本字段算",
+      "freeTier": {
+        "source": "doc-local",
+        "modelLimits": {
+          "models/gemini-4-hydrogen": {
+            "rpm": {
+              "value": 5,
+              "source": "doc-local"
+            },
+            "tpm": {
+              "value": 250000,
+              "source": "doc-local"
+            },
+            "rpd": {
+              "value": 20,
+              "source": "doc-local"
+            },
+            "admitRpm": {
+              "value": 4,
+              "source": "assume"
+            },
+            "ref": "Google-Provider-Model-配置速查.md / Google ai API 文档.docx",
+            "note": "1M ctx；RPD 20 只够偶尔切过去的短问"
+          },
+          "models/gemini-3.8-flash": {
+            "rpm": {
+              "value": 5,
+              "source": "doc-local"
+            },
+            "tpm": {
+              "value": 250000,
+              "source": "doc-local"
+            },
+            "rpd": {
+              "value": 20,
+              "source": "doc-local"
+            },
+            "admitRpm": {
+              "value": 4,
+              "source": "assume"
+            },
+            "ref": "Google-Provider-Model-配置速查.md / Google ai API 文档.docx"
+          },
+          "models/gemini-3.6-flash": {
+            "rpm": {
+              "value": 5,
+              "source": "doc-local"
+            },
+            "tpm": {
+              "value": 250000,
+              "source": "doc-local"
+            },
+            "rpd": {
+              "value": 20,
+              "source": "doc-local"
+            },
+            "admitRpm": {
+              "value": 4,
+              "source": "assume"
+            },
+            "ref": "Google-Provider-Model-配置速查.md / Google ai API 文档.docx"
+          },
+          "models/gemini-3-flash": {
+            "rpm": {
+              "value": 5,
+              "source": "doc-local"
+            },
+            "tpm": {
+              "value": 250000,
+              "source": "doc-local"
+            },
+            "rpd": {
+              "value": 20,
+              "source": "doc-local"
+            },
+            "admitRpm": {
+              "value": 4,
+              "source": "assume"
+            },
+            "ref": "Google-Provider-Model-配置速查.md / Google ai API 文档.docx"
+          },
+          "models/gemini-2.5-flash": {
+            "rpm": {
+              "value": 5,
+              "source": "doc-local"
+            },
+            "tpm": {
+              "value": 250000,
+              "source": "doc-local"
+            },
+            "rpd": {
+              "value": 20,
+              "source": "doc-local"
+            },
+            "admitRpm": {
+              "value": 4,
+              "source": "assume"
+            },
+            "ref": "Google-Provider-Model-配置速查.md / Google ai API 文档.docx"
+          },
+          "models/gemini-3.5-flash-lite": {
+            "rpm": {
+              "value": 15,
+              "source": "doc-local"
+            },
+            "tpm": {
+              "value": 250000,
+              "source": "doc-local"
+            },
+            "rpd": {
+              "value": 500,
+              "source": "doc-local"
+            },
+            "admitRpm": {
+              "value": 12,
+              "source": "assume"
+            },
+            "ref": "Google-Provider-Model-配置速查.md / Google ai API 文档.docx"
+          },
+          "models/gemini-3.1-flash-lite": {
+            "rpm": {
+              "value": 15,
+              "source": "doc-local"
+            },
+            "tpm": {
+              "value": 250000,
+              "source": "doc-local"
+            },
+            "rpd": {
+              "value": 500,
+              "source": "doc-local"
+            },
+            "admitRpm": {
+              "value": 12,
+              "source": "assume"
+            },
+            "ref": "Google-Provider-Model-配置速查.md / Google ai API 文档.docx"
+          },
+          "models/gemini-2.5-flash-lite": {
+            "rpm": {
+              "value": 10,
+              "source": "doc-local"
+            },
+            "tpm": {
+              "value": 250000,
+              "source": "doc-local"
+            },
+            "rpd": {
+              "value": 20,
+              "source": "doc-local"
+            },
+            "admitRpm": {
+              "value": 8,
+              "source": "assume"
+            },
+            "ref": "Google-Provider-Model-配置速查.md / Google ai API 文档.docx"
+          },
+          "models/gemini-2.5-flash-tts": {
+            "rpm": {
+              "value": 3,
+              "source": "doc-local"
+            },
+            "tpm": {
+              "value": 10000,
+              "source": "doc-local"
+            },
+            "rpd": {
+              "value": 10,
+              "source": "doc-local"
+            },
+            "admitRpm": {
+              "value": 2,
+              "source": "assume"
+            },
+            "ref": "Google-Provider-Model-配置速查.md / Google ai API 文档.docx"
+          },
+          "models/gemini-3.1-flash-tts": {
+            "rpm": {
+              "value": 3,
+              "source": "doc-local"
+            },
+            "tpm": {
+              "value": 10000,
+              "source": "doc-local"
+            },
+            "rpd": {
+              "value": 10,
+              "source": "doc-local"
+            },
+            "admitRpm": {
+              "value": 2,
+              "source": "assume"
+            },
+            "ref": "Google-Provider-Model-配置速查.md / Google ai API 文档.docx"
+          },
+          "models/gemini-3.8-flash-tts": {
+            "rpm": {
+              "value": 3,
+              "source": "doc-local"
+            },
+            "tpm": {
+              "value": 10000,
+              "source": "doc-local"
+            },
+            "rpd": {
+              "value": 10,
+              "source": "doc-local"
+            },
+            "admitRpm": {
+              "value": 2,
+              "source": "assume"
+            },
+            "ref": "Google-Provider-Model-配置速查.md / Google ai API 文档.docx"
+          },
+          "models/gemini-3.8-flash-lite-tts": {
+            "rpm": {
+              "value": 3,
+              "source": "doc-local"
+            },
+            "tpm": {
+              "value": 10000,
+              "source": "doc-local"
+            },
+            "rpd": {
+              "value": 10,
+              "source": "doc-local"
+            },
+            "admitRpm": {
+              "value": 2,
+              "source": "assume"
+            },
+            "ref": "Google-Provider-Model-配置速查.md / Google ai API 文档.docx"
+          },
+          "models/antigravity-preview-09-2026": {
+            "rpm": {
+              "value": 60,
+              "source": "doc-local"
+            },
+            "tpm": {
+              "value": 100000,
+              "source": "doc-local"
+            },
+            "rpd": {
+              "value": 100,
+              "source": "doc-local"
+            },
+            "admitRpm": {
+              "value": 51,
+              "source": "assume"
+            },
+            "ref": "Google-Provider-Model-配置速查.md / Google ai API 文档.docx"
+          },
+          "models/gemini-decision-1": {
+            "rpm": {
+              "value": 200,
+              "source": "doc-local"
+            },
+            "tpm": {
+              "value": 50000,
+              "source": "doc-local"
+            },
+            "rpd": {
+              "value": 10000,
+              "source": "doc-local"
+            },
+            "admitRpm": {
+              "value": 170,
+              "source": "assume"
+            },
+            "ref": "Google-Provider-Model-配置速查.md / Google ai API 文档.docx"
+          },
+          "models/gemini-embedding-001": {
+            "rpm": {
+              "value": 100,
+              "source": "doc-local"
+            },
+            "tpm": {
+              "value": 30000,
+              "source": "doc-local"
+            },
+            "rpd": {
+              "value": 1000,
+              "source": "doc-local"
+            },
+            "admitRpm": {
+              "value": 85,
+              "source": "assume"
+            },
+            "ref": "Google-Provider-Model-配置速查.md / Google ai API 文档.docx"
+          },
+          "models/gemini-embedding-2": {
+            "rpm": {
+              "value": 100,
+              "source": "doc-local"
+            },
+            "tpm": {
+              "value": 30000,
+              "source": "doc-local"
+            },
+            "rpd": {
+              "value": 1000,
+              "source": "doc-local"
+            },
+            "admitRpm": {
+              "value": 85,
+              "source": "assume"
+            },
+            "ref": "Google-Provider-Model-配置速查.md / Google ai API 文档.docx"
+          },
+          "models/gemma-4-26b": {
+            "rpm": {
+              "value": 30,
+              "source": "doc-local"
+            },
+            "tpm": {
+              "value": 16000,
+              "source": "doc-local"
+            },
+            "rpd": {
+              "value": 14400,
+              "source": "doc-local"
+            },
+            "admitRpm": {
+              "value": 25,
+              "source": "assume"
+            },
+            "ref": "Google-Provider-Model-配置速查.md / Google ai API 文档.docx"
+          },
+          "models/gemma-4-31b": {
+            "rpm": {
+              "value": 30,
+              "source": "doc-local"
+            },
+            "tpm": {
+              "value": 16000,
+              "source": "doc-local"
+            },
+            "rpd": {
+              "value": 14400,
+              "source": "doc-local"
+            },
+            "admitRpm": {
+              "value": 25,
+              "source": "assume"
+            },
+            "ref": "Google-Provider-Model-配置速查.md / Google ai API 文档.docx"
+          },
+          "models/gemini-robotics-er-2-preview": {
+            "rpm": {
+              "value": 5,
+              "source": "doc-local"
+            },
+            "tpm": {
+              "value": 250000,
+              "source": "doc-local"
+            },
+            "rpd": {
+              "value": 20,
+              "source": "doc-local"
+            },
+            "admitRpm": {
+              "value": 4,
+              "source": "assume"
+            },
+            "ref": "Google-Provider-Model-配置速查.md / Google ai API 文档.docx"
+          }
+        },
+        "liveModelLimits": {
+          "models/gemini-2.5-flash-native-audio-dialog": {
+            "value": 1000000,
+            "source": "doc-local"
+          },
+          "models/gemini-3-flash-live": {
+            "value": 65000,
+            "source": "doc-local"
+          },
+          "models/gemini-3.5-live-translate": {
+            "value": 20000,
+            "source": "doc-local"
+          },
+          "models/gemini-3.5-transcribe-live": {
+            "value": 20000,
+            "source": "doc-local"
+          },
+          "models/gemini-3.8-live": {
+            "value": 65000,
+            "source": "doc-local"
+          },
+          "models/gemini-3.8-live-extended-thinking": {
+            "value": 65000,
+            "source": "doc-local"
+          }
+        },
+        "noFreeTier": [
+          "gemini-4-argon",
+          "gemini-4-carbon",
+          "gemini-3.1-pro",
+          "gemini-2.5-pro",
+          "gemini-2-flash",
+          "gemini-2-flash-lite",
+          "nano-banana",
+          "lyria",
+          "omni",
+          "deep-research",
+          "computer-use"
+        ],
+        "note": "noFreeTier 里的模型在 Free 档直接 429 RESOURCE_EXHAUSTED，与本插件本地限流无关；UI 必须把两者分成两条 429 显示"
+      },
+      "liveTierNote": "Live 类模型 RPM/RPD 无限制，只有 TPM 帽；429 只能由 TPM 触发，面板必须把 TPM 放首位",
+      "paidTier": {
+        "source": "unknown",
+        "rpm": {
+          "value": null,
+          "source": "unknown"
+        },
+        "tpm": {
+          "value": null,
+          "source": "unknown"
+        },
+        "rpd": {
+          "value": null,
+          "source": "unknown"
+        },
+        "note": "付费层逐模型 RPM/TPM/RPD 未在用户资料中出现；不得按 Free 档比例推断"
+      },
+      "usageEndpoint": null,
+      "usageEndpointReason": "no-endpoint",
+      "usageEndpointNote": "Google 没有可查询今日已用 RPM/TPM/RPD 的 API；配额只能靠本地计数、响应头与 429 学习；UI 额度区必须显式写「上游未提供用量端点」，不得显示 0",
+      "modelRefreshDefaultMs": 600000,
+      "retentionDays": {
+        "events": 30,
+        "rollup": "long"
+      }
+    }
+  },
+  "resolvedConflicts": [
+    {
+      "providerId": "sensenova",
+      "model": "sensenova-6.8-flash",
+      "field": "contextLength",
+      "chosen": 262144,
+      "chosenBy": "user",
+      "at": "2026-11-17",
+      "rejected": [
+        {
+          "value": 1048576,
+          "source": "doc-local",
+          "ref": "SenseNova-Provider-Model-配置速查.md（模型参数表）"
+        }
+      ],
+      "note": "用户确认两个 6.8 模型上下文均为 256K；表格中的 1M 判为笔误，不采用"
+    },
+    {
+      "providerId": "sensenova",
+      "model": "sensenova-6.8-flash-lite",
+      "field": "contextLength",
+      "chosen": 262144,
+      "chosenBy": "user",
+      "at": "2026-11-17",
+      "rejected": [
+        {
+          "value": 1048576,
+          "source": "doc-local",
+          "ref": "同上"
+        }
+      ],
+      "note": "同 6.8-flash；api 返回 1048576 时仍以本裁定为准，冲突进 conflicts 保留原值"
+    }
+  ]
+}
